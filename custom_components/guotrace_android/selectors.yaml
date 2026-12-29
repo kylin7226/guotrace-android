@@ -1,0 +1,93 @@
+# Selector map per app. resource-id uses the short form (after "id/").
+# Update this file when an app redesign changes the view ids.
+cainiao:
+  launch: com.cainiao.wireless/com.cainiao.wireless.homepage.HomePageActivity
+  tab: {resource_id: "tab_package", text: "包裹"}
+  dismiss:
+    - {text: "关闭"}
+    - {text: "以后再说"}
+    - {content_desc: "关闭"}
+  row:
+    carrier: {resource_id: "tv_company"}
+    tracking: {resource_id: "tv_mail_no"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_title"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "扫码登录"}
+pdd:
+  launch: com.xunmeng.pinduoduo/com.xunmeng.pinduoduo.MainActivity
+  tab: {resource_id: "rb_2", text: "待收货"}
+  dismiss:
+    - {text: "关闭"}
+    - {text: "以后再说"}
+    - {content_desc: "关闭"}
+  row:
+    carrier: {resource_id: "tv_logistics_company"}
+    tracking: {resource_id: "tv_tracking_no"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_goods_name"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "登录"}
+jd:
+  launch: com.jingdong.app.mall/com.jingdong.app.mall.main.MainActivity
+  tab: {text: "物流"}
+  dismiss:
+    - {text: "关闭"}
+    - {content_desc: "关闭"}
+  row:
+    carrier: {resource_id: "tv_carrier"}
+    tracking: {resource_id: "tv_waybill"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_title"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "登录"}
+sf:
+  launch: com.sf.sjpi/com.sf.sjpi.MainActivity
+  tab: {text: "收件"}
+  dismiss:
+    - {text: "关闭"}
+    - {content_desc: "关闭"}
+  row:
+    carrier: {resource_id: "tv_carrier"}
+    tracking: {resource_id: "tv_waybill"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_title"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "登录"}
+fengchao:
+  launch: com.fcbox.hiveconsumer/com.fcbox.hiveconsumer.MainActivity
+  tab: {text: "我的包裹"}
+  dismiss:
+    - {text: "关闭"}
+  row:
+    carrier: {resource_id: "tv_carrier"}
+    tracking: {resource_id: "tv_waybill"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_title"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "手机号登录"}
+kuaidi100:
+  launch: com.kuaidi100.manager/com.kuaidi100.manager.MainActivity
+  tab: {text: "包裹"}
+  dismiss:
+    - {text: "关闭"}
+    - {content_desc: "关闭"}
+  row:
+    carrier: {resource_id: "tv_company"}
+    tracking: {resource_id: "tv_billcode"}
+    status: {resource_id: "tv_status"}
+    time: {resource_id: "tv_time"}
+    title: {resource_id: "tv_info"}
+    eta: {text_contains: "预计"}
+    courier: {text_contains: "快递员"}
+  login: {text_contains: "登录"}

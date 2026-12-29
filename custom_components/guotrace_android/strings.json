@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接 redroid",
+        "data": {
+          "host": "redroid 地址",
+          "port": "ADB 端口"
+        }
+      },
+      "apps": {
+        "title": "选择 App",
+        "data": {
+          "apps": "启用的 App"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法连接 redroid，请确认插件已启动且 ADB 端口开放。"
+    }
+  }
+}

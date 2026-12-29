@@ -1,0 +1,13 @@
+{
+  "domain": "guotrace_android",
+  "name": "裹迹 Android · redroid",
+  "version": "0.1.0",
+  "config_flow": true,
+  "documentation": "https://github.com/kylin7226/guotrace-android",
+  "issue_tracker": "https://github.com/kylin7226/guotrace-android/issues",
+  "codeowners": ["@kylin7226"],
+  "dependencies": ["frontend", "http", "websocket_api"],
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": ["adb-shell", "PyYAML"]
+}

@@ -1,0 +1,6 @@
+NotificationRecord (adb) pkg=com.sf.sjpi
+    Notification: 已放入顺丰快递柜，取件码 8-3-2145，运单号 SF1234567890
+NotificationRecord (adb) pkg=com.xunmeng.pinduoduo
+    Notification: 您的包裹已到达驿站，取件码 3-2-1188
+NotificationRecord (adb) pkg=com.other.app
+    Notification: 无关通知，取件码 9-9-9999

@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" resource-id="" text="" content-desc="" bounds="[0,0][1080,1920]">
+    <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tab_package" text="包裹" content-desc="" bounds="[100,150][300,210]"/>
+    <node class="android.widget.LinearLayout" resource-id="com.cainiao.wireless:id/parcel_item" text="" content-desc="" bounds="[0,300][1080,520]">
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_company" text="中通快递" content-desc="" bounds="[40,310][300,360]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_mail_no" text="75123456789012" content-desc="" bounds="[320,310][700,360]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_status" text="运输中" content-desc="" bounds="[40,380][400,430]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_time" text="12-28 10:00" content-desc="" bounds="[800,380][1040,430]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_title" text="蓝牙耳机" content-desc="" bounds="[40,450][900,500]"/>
+    </node>
+    <node class="android.widget.LinearLayout" resource-id="com.cainiao.wireless:id/parcel_item" text="" content-desc="" bounds="[0,540][1080,780]">
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_company" text="韵达快递" content-desc="" bounds="[40,550][300,600]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_mail_no" text="461234567890" content-desc="" bounds="[320,550][700,600]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_status" text="已放入菜鸟驿站，取件码 8-3-2145" content-desc="" bounds="[40,620][900,670]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_time" text="12-29 08:12" content-desc="" bounds="[920,620][1040,670]"/>
+      <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/tv_title" text="手机壳" content-desc="" bounds="[40,690][900,740]"/>
+    </node>
+  </node>
+</hierarchy>

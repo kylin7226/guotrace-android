@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" resource-id="" text="" content-desc="" bounds="[0,0][1080,1920]">
+    <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/login_tip" text="扫码登录" content-desc="" bounds="[400,900][680,960]"/>
+    <node class="android.widget.TextView" resource-id="com.cainiao.wireless:id/login_phone" text="手机号登录" content-desc="" bounds="[400,1000][680,1060]"/>
+  </node>
+</hierarchy>

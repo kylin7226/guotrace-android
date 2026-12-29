@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" resource-id="" text="" content-desc="" bounds="[0,0][1080,1920]">
+    <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tab" text="物流" content-desc="" bounds="[100,150][200,210]"/>
+    <node class="android.widget.LinearLayout" resource-id="com.jingdong.app.mall:id/order_item" text="" content-desc="" bounds="[0,300][1080,540]">
+      <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tv_title" text="洗衣液 3kg" content-desc="" bounds="[40,310][900,360]"/>
+      <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tv_carrier" text="京东物流" content-desc="" bounds="[40,380][300,430]"/>
+      <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tv_waybill" text="JDVA12345678901" content-desc="" bounds="[320,380][760,430]"/>
+      <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tv_status" text="派送中" content-desc="" bounds="[40,450][400,500]"/>
+      <node class="android.widget.TextView" resource-id="com.jingdong.app.mall:id/tv_time" text="12-29 07:45" content-desc="" bounds="[920,450][1040,500]"/>
+    </node>
+  </node>
+</hierarchy>

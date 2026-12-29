@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" resource-id="" text="" content-desc="" bounds="[0,0][1080,1920]">
+    <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/rb_2" text="待收货" content-desc="" bounds="[300,150][500,210]"/>
+    <node class="android.widget.LinearLayout" resource-id="com.xunmeng.pinduoduo:id/order_item" text="" content-desc="" bounds="[0,300][1080,560]">
+      <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/tv_goods_name" text="数据线 2米" content-desc="" bounds="[40,310][900,360]"/>
+      <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/tv_logistics_company" text="圆通速递" content-desc="" bounds="[40,380][300,430]"/>
+      <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/tv_tracking_no" text="YT9876543210987" content-desc="" bounds="[320,380][760,430]"/>
+      <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/tv_status" text="待取件 已放入兔喜超市，取件码 3-2-1188" content-desc="" bounds="[40,450][900,500]"/>
+      <node class="android.widget.TextView" resource-id="com.xunmeng.pinduoduo:id/tv_time" text="12-29 09:30" content-desc="" bounds="[920,450][1040,500]"/>
+    </node>
+  </node>
+</hierarchy>
