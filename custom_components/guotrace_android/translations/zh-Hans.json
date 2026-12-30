@@ -34,7 +34,8 @@
       "no_apps": "至少选择一个 App。"
     },
     "abort": {
-      "reconfigure_successful": "连接配置已更新。"
+      "reconfigure_successful": "连接配置已更新。",
+      "already_configured": "该 redroid 地址与端口已配置。"
     }
   },
   "options": {

@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to redroid",
+        "data": {
+          "host": "redroid host",
+          "port": "ADB port"
+        }
+      },
+      "apps": {
+        "title": "Select apps",
+        "data": {
+          "apps": "Enabled apps"
+        }
+      },
+      "reconfigure": {
+        "title": "Update connection",
+        "data": {
+          "host": "redroid host",
+          "port": "ADB port"
+        }
+      },
+      "reconfigure_apps": {
+        "title": "Update enabled apps",
+        "data": {
+          "apps": "Enabled apps"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to redroid. Check that the add-on is running and the ADB port is reachable.",
+      "already_configured": "This host and port are already used by another integration entry.",
+      "no_apps": "Select at least one app."
+    },
+    "abort": {
+      "already_configured": "This redroid host and port is already configured.",
+      "reconfigure_successful": "Connection settings updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "GuoTrace Android options",
+        "data": {
+          "poll_interval": "Poll interval (minutes)",
+          "courier_service": "Tracking supplement service",
+          "courier_customer": "Service customer ID",
+          "courier_api_key": "Service API key",
+          "apk_sources": "APK download URLs (JSON)"
+        }
+      }
+    }
+  }
+}

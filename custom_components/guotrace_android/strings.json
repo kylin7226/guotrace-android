@@ -2,51 +2,52 @@
   "config": {
     "step": {
       "user": {
-        "title": "连接 redroid",
+        "title": "Connect to redroid",
         "data": {
-          "host": "redroid 地址",
-          "port": "ADB 端口"
+          "host": "redroid host",
+          "port": "ADB port"
         }
       },
       "apps": {
-        "title": "选择 App",
+        "title": "Select apps",
         "data": {
-          "apps": "启用的 App"
+          "apps": "Enabled apps"
         }
       },
       "reconfigure": {
-        "title": "修改连接",
+        "title": "Update connection",
         "data": {
-          "host": "redroid 地址",
-          "port": "ADB 端口"
+          "host": "redroid host",
+          "port": "ADB port"
         }
       },
       "reconfigure_apps": {
-        "title": "修改启用的 App",
+        "title": "Update enabled apps",
         "data": {
-          "apps": "启用的 App"
+          "apps": "Enabled apps"
         }
       }
     },
     "error": {
-      "cannot_connect": "无法连接 redroid，请确认插件已启动且 ADB 端口开放。",
-      "already_configured": "该地址与端口已被另一个集成条目使用。",
-      "no_apps": "至少选择一个 App。"
+      "cannot_connect": "Cannot connect to redroid. Check that the add-on is running and the ADB port is reachable.",
+      "already_configured": "This host and port are already used by another integration entry.",
+      "no_apps": "Select at least one app."
     },
     "abort": {
-      "reconfigure_successful": "连接配置已更新。"
+      "already_configured": "This redroid host and port is already configured.",
+      "reconfigure_successful": "Connection settings updated."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "裹迹 Android 选项",
+        "title": "GuoTrace Android options",
         "data": {
-          "poll_interval": "轮询间隔（分钟）",
-          "courier_service": "补充查询服务",
-          "courier_customer": "服务客户号",
-          "courier_api_key": "服务密钥",
-          "apk_sources": "APK 下载地址（JSON）"
+          "poll_interval": "Poll interval (minutes)",
+          "courier_service": "Tracking supplement service",
+          "courier_customer": "Service customer ID",
+          "courier_api_key": "Service API key",
+          "apk_sources": "APK download URLs (JSON)"
         }
       }
     }

@@ -11,12 +11,22 @@ Home Assistant 自定义集成：通过 ADB 从运行在 [redroid](https://githu
 
 ## 安装
 
-1. 在 HAOS 安装 redroid 应用并启动（ADB 5555）。
-2. 复制 `custom_components/guotrace_android` 到 HA 的 `config/custom_components/`。
-3. 设置 → 设备与服务 → 添加集成 → 「裹迹 Android」，填 redroid 地址与端口，勾选 App（列表按设备已安装应用过滤）。
-4. 在 Redroid 面板扫码登录各 App；实体与卡片数据即出现。
-5. 之后可在集成卡片菜单「重新配置」修改地址/端口（如平板无线调试端口 42893）与启用的 App，无需删除条目。
-6. 删除集成条目时只清理集成部署到设备的辅助服务（`/data/local/tmp/u2.jar` 与 uiautomator2 进程），不会卸载 App 或清除登录数据。
+### HACS（推荐）
+
+1. HACS → 右上角菜单 → **Custom repositories**，添加 `https://github.com/kylin7226/guotrace-android`，类别选 **Integration**。
+2. 在 HACS 搜索 **GuoTrace Android** 安装，重启 Home Assistant。
+3. 在 HAOS 安装 redroid 应用并启动（ADB 5555）。
+
+### 手动安装
+
+复制 `custom_components/guotrace_android` 到 HA 的 `config/custom_components/` 并重启。
+
+### 配置
+
+1. 设置 → 设备与服务 → 添加集成 → 「裹迹 Android」，填 redroid 地址与端口，勾选 App（列表按设备已安装应用过滤）。
+2. 在 Redroid 面板扫码登录各 App；实体与卡片数据即出现。
+3. 之后可在集成卡片菜单「重新配置」修改地址/端口（如平板无线调试端口 42893）与启用的 App，无需删除条目。
+4. 删除集成条目时只清理集成部署到设备的辅助服务（`/data/local/tmp/u2.jar` 与 uiautomator2 进程），不会卸载 App 或清除登录数据。
 
 ## 卡片
 
