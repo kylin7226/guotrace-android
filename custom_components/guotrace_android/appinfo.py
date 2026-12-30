@@ -11,7 +11,7 @@ _PACKAGE_RE = re.compile(r"^package:(\S+)", re.M)
 _VERSION_NAME_RE = re.compile(r"versionName=(\S+)")
 _VERSION_CODE_RE = re.compile(r"versionCode=(\d+)")
 _RESUMED_RE = re.compile(r"mResumedActivity.*?u0\w*\s+([^\s/]+)/")
-_FOCUS_RE = re.compile(r"mCurrentFocus=Window\{\S+\s+(\S+)/")
+_FOCUS_RE = re.compile(r"mCurrentFocus=Window\{\S+\s+(?:u\d+\s+)?([^\s/]+)/")
 
 
 def parse_packages(output: str) -> set[str]:
@@ -46,7 +46,7 @@ async def collect_app_infos(transport: AdbTransport,
             infos[app] = {"installed": "no", "version": "", "state": "missing"}
             continue
         version = parse_version(await transport.shell(
-            f"dumpsys package {package} | grep -m1 versionName"))
+            f"dumpsys package {package} | grep -E 'versionName|versionCode'"))
         infos[app] = {
             "installed": "yes",
             "version": version["version"],

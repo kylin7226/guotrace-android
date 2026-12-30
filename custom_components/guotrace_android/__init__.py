@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
@@ -27,7 +29,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault("guotrace_android", {}).setdefault(
         DATA_COORDINATORS, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -36,3 +43,26 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data.get("guotrace_android", {}).get(DATA_COORDINATORS, {}).pop(
             entry.entry_id, None)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Clean up the helper service we deployed; never touch user apps."""
+    from .adb import AdbShellTransport
+    from .const import CONF_HOST, CONF_PORT, DEFAULT_HOST, DEFAULT_PORT
+
+    transport = AdbShellTransport(
+        entry.data.get(CONF_HOST, DEFAULT_HOST),
+        int(entry.data.get(CONF_PORT, DEFAULT_PORT)),
+        use_u2=False,
+    )
+    try:
+        async with asyncio.timeout(10):
+            await transport.shell(
+                "pkill -f com.wetest.uia2.Main; rm -f /data/local/tmp/u2.jar")
+    except Exception:
+        pass
+    finally:
+        try:
+            await transport.close()
+        except Exception:
+            pass

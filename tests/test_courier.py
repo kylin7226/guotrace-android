@@ -53,3 +53,25 @@ def test_parse_mismatch():
     payload = {"status": "200", "com": "shunfeng", "nu": "SF999", "data": []}
     assert _parse("kuaidi100", payload, "shunfeng", "SF123") is None
     assert _parse("kuaidi100", {"status": "500"}, "shunfeng", "SF123") is None
+
+
+async def test_sync_courier_from_options(tmp_path):
+    from homeassistant.core import HomeAssistant
+    from custom_components.guotrace_android.const import (
+        CONF_COURIER_API_KEY,
+        CONF_COURIER_CUSTOMER,
+        CONF_COURIER_SERVICE,
+    )
+    from custom_components.guotrace_android.courier import async_sync_courier
+
+    hass = HomeAssistant(str(tmp_path))
+    courier = await async_sync_courier(hass, {
+        CONF_COURIER_SERVICE: "kuaidi100",
+        CONF_COURIER_CUSTOMER: "cust",
+        CONF_COURIER_API_KEY: "key",
+    })
+    assert courier.service == "kuaidi100"
+    assert courier.settings[CONF_COURIER_CUSTOMER] == "cust"
+    off = await async_sync_courier(hass, {CONF_COURIER_SERVICE: "off"})
+    assert off.service == "off"
+    assert off.settings == {}

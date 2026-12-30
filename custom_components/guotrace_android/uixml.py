@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+
+_ZERO_WIDTH = re.compile(r"[\u200b-\u200f\ufeff\u202a-\u202e\u2060]")
+_SPACES = re.compile(r"\s+")
+
+
+def clean_text(value: str) -> str:
+    """Strip invisible chars and collapse whitespace before matching."""
+    return _SPACES.sub(" ", _ZERO_WIDTH.sub("", str(value or ""))).strip()
 
 
 @dataclass
@@ -65,8 +74,8 @@ def parse_dump(xml_text: str) -> list[UiNode]:
         node = UiNode(
             cls=element.get("class", ""),
             resource_id=_short_id(element.get("resource-id", "")),
-            text=element.get("text", ""),
-            content_desc=element.get("content-desc", ""),
+            text=clean_text(element.get("text", "")),
+            content_desc=clean_text(element.get("content-desc", "")),
             bounds=_parse_bounds(element.get("bounds", "")),
             children=[],
             parent=parent,
@@ -85,12 +94,14 @@ def find_by_resource_id(nodes: list[UiNode], resource_id: str) -> list[UiNode]:
 
 
 def find_by_text(nodes: list[UiNode], text: str, *, contains: bool = False) -> list[UiNode]:
+    text = clean_text(text)
     if contains:
         return [node for node in nodes if text and text in node.text]
     return [node for node in nodes if node.text == text]
 
 
 def find_by_desc(nodes: list[UiNode], desc: str, *, contains: bool = False) -> list[UiNode]:
+    desc = clean_text(desc)
     if contains:
         return [node for node in nodes if desc and desc in node.content_desc]
     return [node for node in nodes if node.content_desc == desc]
@@ -114,7 +125,3 @@ def find_any(nodes: list[UiNode], selector: dict[str, str]) -> list[UiNode]:
         return find_by_text(nodes, selector["text_contains"], contains=True)
     return []
 
-
-def row_of(node: UiNode, sibling_selector: dict[str, str]) -> str:
-    """Read a sibling field of the row containing `node` (same parent)."""
-    return ""

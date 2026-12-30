@@ -36,6 +36,13 @@ class SyncEngine:
             self.login_state[app] = "ok"
         return parcels
 
+    async def _crashed(self) -> bool:
+        try:
+            out = await self.transport.shell("logcat -d -t 200")
+        except Exception:
+            return False
+        return "FATAL EXCEPTION" in out or "ANR in" in out
+
     async def sync(self) -> ParcelSnapshot:
         """One full pass; a failed app keeps its previous rows via the caller."""
         started = datetime.now(timezone.utc)
@@ -45,25 +52,34 @@ class SyncEngine:
             try:
                 async with asyncio.timeout(APP_TIMEOUT):
                     groups.append(await self.collect_app(app))
-            except (TimeoutError, OSError):
+            except Exception:  # noqa: BLE001 - one bad app must not abort the pass
                 failures.append(app)
+        crashed = bool(failures) and await self._crashed()
         parcels = merge_parcels(groups)
-        notifications = parse_notifications(await self.transport.shell(
-            "dumpsys notification --noredact"))
-        parcels = apply_notifications(parcels, notifications)
-        app_infos = await collect_app_infos(self.transport, self.apps)
+        try:
+            notifications = parse_notifications(await self.transport.shell(
+                "dumpsys notification --noredact"))
+            parcels = apply_notifications(parcels, notifications)
+        except Exception:  # noqa: BLE001 - notifications are best-effort
+            pass
+        try:
+            app_infos = await collect_app_infos(self.transport, self.apps)
+        except Exception:  # noqa: BLE001 - inventory is best-effort
+            app_infos = {}
         outcome = "success" if not failures else "partial"
         self.sync_log.appendleft({
             "at": started.isoformat(),
             "outcome": outcome,
             "total": len(parcels),
             "failed": failures,
+            "crash": crashed,
         })
         return ParcelSnapshot(
             app=",".join(self.apps),
             parcels=parcels,
             updated_at=started.isoformat(),
             state=outcome,
-            message=f"失败: {','.join(failures)}" if failures else "",
+            message=("失败: " + ",".join(failures)
+                     + ("（检测到崩溃/ANR）" if crashed else "")) if failures else "",
             app_infos=app_infos,
         )

@@ -1,6 +1,6 @@
 """Provider-agnostic parcel model, ported from GuoTrace.
 
-Keeps the 9-state normalization and pickup-code handling that the
+Keeps the 10-state normalization and pickup-code handling that the
 original integration proved out against Chinese parcel platforms.
 """
 

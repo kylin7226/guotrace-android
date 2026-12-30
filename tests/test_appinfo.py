@@ -22,6 +22,23 @@ def test_parse_focus():
     assert parse_focus(
         "mResumedActivity: ActivityRecord{u0s0 com.sf.sjpi/.MainActivity}") \
         == "com.sf.sjpi"
+    assert parse_focus("mCurrentFocus=Window{abc u0 com.jd.mall/com.jd.mall.Main}") \
+        == "com.jd.mall"
     assert parse_focus("mCurrentFocus=Window{abc com.jd.mall/com.jd.mall.Main}") \
         == "com.jd.mall"
     assert parse_focus("no focus") == ""
+
+
+async def test_collect_app_infos_reports_version_and_state():
+    from custom_components.guotrace_android.adb import FakeTransport
+    from custom_components.guotrace_android.appinfo import collect_app_infos
+
+    transport = FakeTransport([])
+    transport.foreground = "com.cainiao.wireless"
+    infos = await collect_app_infos(transport, ["cainiao", "jd", "unknown"])
+    assert infos["cainiao"]["state"] == "foreground"
+    assert infos["cainiao"]["version"] == "8.9.0"
+    assert infos["cainiao"]["version_code"] == "123"
+    assert infos["jd"]["state"] == "background"
+    assert infos["unknown"]["state"] == "missing"
+    assert any("grep -E 'versionName|versionCode'" in c for c in transport.commands)

@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .models import Parcel, ParcelStatus
+from .models import ParcelStatus
 
 DATA_ORGANIZER = "organizer"
 ALIAS_LIMIT = 30

@@ -56,3 +56,12 @@ async def test_diagnostics(hass):
     assert result["snapshot"]["counts"]["total"] == 2
     assert result["snapshot"]["with_pickup_code"] == 1
     assert result["snapshot"]["with_timeline"] == 0
+
+
+async def test_diagnostics_courier_falls_back_to_options(hass):
+    class _EntryWithCourier(_Entry):
+        options = {"poll_interval": 15, "courier_service": "kuaidi100"}
+
+    result = await diagnostics.async_get_config_entry_diagnostics(
+        hass, _EntryWithCourier())
+    assert result["entry"]["courier_service"] == "kuaidi100"

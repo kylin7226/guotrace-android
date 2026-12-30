@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
+from dataclasses import replace
+
+from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -24,12 +26,20 @@ GROUPS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+def app_snapshot(snapshot: ParcelSnapshot | None, app: str) -> ParcelSnapshot | None:
+    """Restrict a merged snapshot to parcels that appeared in this app."""
+    if snapshot is None:
+        return None
+    parcels = [p for p in snapshot.parcels
+               if app in (p.sources or [p.source])]
+    return replace(snapshot, parcels=parcels)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator = GuoTraceAndroidCoordinator  # noqa: F841
     coordinator = entry.runtime_data if hasattr(entry, "runtime_data") else \
         hass.data[DOMAIN]["coordinators"][entry.entry_id]
     apps = list(entry.data.get("apps", list(APPS)))
@@ -93,7 +103,7 @@ class AppCountSensor(CoordinatorEntity[GuoTraceAndroidCoordinator], SensorEntity
 
     @property
     def snapshot(self) -> ParcelSnapshot | None:
-        return self.coordinator.data
+        return app_snapshot(self.coordinator.data, self.app)
 
     @property
     def native_value(self):
@@ -110,6 +120,7 @@ class AppCountSensor(CoordinatorEntity[GuoTraceAndroidCoordinator], SensorEntity
         if snapshot is None:
             return {}
         attrs = {"state": snapshot.state, "message": snapshot.message}
-        if self.group == "total" and self.group != "last_update":
-            attrs["parcels"] = [p.as_dict() for p in snapshot.parcels]
+        if self.group == "total":
+            attrs["parcels"] = [p.as_dict(include_sensitive=True)
+                                 for p in snapshot.parcels]
         return attrs

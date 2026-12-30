@@ -218,3 +218,23 @@ async def async_get_courier(hass: HomeAssistant) -> CourierSupplement:
         courier = domain[DATA_COURIER] = CourierSupplement(hass)
         await courier.async_load()
     return courier
+
+
+async def async_sync_courier(hass: HomeAssistant, options: dict) -> CourierSupplement:
+    """Apply integration options to the shared courier provider when changed."""
+    courier = await async_get_courier(hass)
+    service = options.get(CONF_COURIER_SERVICE, "off")
+    if service not in COURIER_SERVICES:
+        service = "off"
+    target = {
+        CONF_COURIER_SERVICE: service,
+        CONF_COURIER_CUSTOMER: (options.get(CONF_COURIER_CUSTOMER) or "").strip(),
+        CONF_COURIER_API_KEY: (options.get(CONF_COURIER_API_KEY) or "").strip(),
+    }
+    if service == "off":
+        if courier.settings:
+            await courier.async_configure({CONF_COURIER_SERVICE: "off"})
+        return courier
+    if courier.settings != target:
+        await courier.async_configure(target)
+    return courier

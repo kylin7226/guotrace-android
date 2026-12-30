@@ -43,8 +43,11 @@ async def async_get_config_entry_diagnostics(
             "port": entry.data.get(CONF_PORT),
             "apps": [APPS.get(app, {}).get("name", app) for app in apps],
             "poll_interval": entry.options.get("poll_interval"),
-            "courier_service": (courier.settings.get(CONF_COURIER_SERVICE, "off")
-                                if courier else "off"),
+            "courier_service": (
+                courier.settings.get(CONF_COURIER_SERVICE, "off")
+                if courier and courier.settings
+                else entry.options.get(CONF_COURIER_SERVICE, "off")
+            ),
         },
         "sync": {
             "success": getattr(coordinator, "last_update_success", None),

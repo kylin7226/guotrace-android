@@ -32,6 +32,11 @@ def merge_parcels(groups: list[list[Parcel]]) -> list[Parcel]:
                 merged[key] = parcel
                 continue
             if _rank(parcel) > _rank(existing):
+                for attr in ("carrier", "title", "pickup_code", "pickup_station",
+                             "eta", "courier_name", "courier_phone",
+                             "latest_event", "latest_time", "received_at"):
+                    if not getattr(parcel, attr) and getattr(existing, attr):
+                        setattr(parcel, attr, getattr(existing, attr))
                 sources = list(dict.fromkeys([*existing.sources, *parcel.sources]))
                 parcel.sources = sources
                 merged[key] = parcel

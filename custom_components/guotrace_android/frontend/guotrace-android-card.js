@@ -27,7 +27,12 @@ const STATUS_META = {
 
 const APP_NAMES = {
   cainiao: "菜鸟", pdd: "拼多多", jd: "京东", sf: "顺丰", fengchao: "丰巢",
+  kuaidi100: "快递100",
 };
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[ch]));
 
 // Theme presets (light/dark), ported from the GuoTrace card presets.
 const PRESETS = {
@@ -53,9 +58,14 @@ class GuotraceAndroidCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this.state = { group: "all", app: "all", expanded: null, refreshing: false };
-    this.rendered = null;
+    this.state = {
+      group: "all", app: "all", expanded: null, refreshing: false,
+      installing: false, showHidden: false,
+    };
+    this.data = null;
+    this.rendered = false;
     this._sub = null;
+    this._subscribed = false;
   }
 
   setConfig(config) {
@@ -67,12 +77,28 @@ class GuotraceAndroidCard extends HTMLElement {
     const themeChanged = this._hass && hass.themes &&
       hass.themes.dark !== this._hass.themes?.dark;
     this._hass = hass;
-    if (!this.rendered) {
-      this._subscribe();
-      return;
-    }
     if (themeChanged) this._applyTheme();
-    this._render();
+    if (!this._subscribed) {
+      this._subscribed = true;
+      this._subscribe();
+      this._load();
+    } else if (this.data) {
+      this._render();
+    }
+  }
+
+  connectedCallback() {
+    if (this._hass && this._subscribed && !this._sub) {
+      this._subscribe();
+      if (!this.data) this._load();
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._sub) {
+      this._sub.then((unsub) => unsub()).catch(() => {});
+      this._sub = null;
+    }
   }
 
   get _preset() {
@@ -92,16 +118,20 @@ class GuotraceAndroidCard extends HTMLElement {
   }
 
   _subscribe() {
-    if (this._sub) return;
+    if (this._sub || !this._hass) return;
+    this._sub = this._hass.connection.subscribeEvents(
+      () => { this._load(); },
+      "guotrace_android_updated",
+    );
+  }
+
+  _load() {
+    if (!this._hass) return;
     const msg = { type: WS_TYPE };
     if (this.config.summary_only) msg.summary_only = true;
-    this._sub = this._hass.connection.subscribeMessage(
+    this._hass.callWS(msg).then(
       (packet) => { this.data = packet; this._render(); },
-      msg,
-    );
-    this._unsub = this._hass.connection.subscribeEvents(
-      () => this._refresh(),
-      "guotrace_android_updated",
+      () => {},
     );
   }
 
@@ -109,7 +139,7 @@ class GuotraceAndroidCard extends HTMLElement {
     if (this.state.refreshing) return;
     this.state.refreshing = true;
     this._render();
-    this._hass.connection.sendMessagePromise({ type: WS_REFRESH }).then(
+    this._hass.callWS({ type: WS_REFRESH }).then(
       () => { this.state.refreshing = false; this._render(); },
       () => { this.state.refreshing = false; this._render(); },
     );
@@ -118,23 +148,25 @@ class GuotraceAndroidCard extends HTMLElement {
   _send(command, parcelId, body) {
     const msg = { type: command, parcel_id: parcelId };
     if (body !== undefined) Object.assign(msg, body);
-    this._hass.connection.sendMessagePromise(msg).then(
+    this._hass.callWS(msg).then(
       (result) => {
         if (this.data) {
           for (const account of this.data.accounts || []) {
             for (const item of account.items || []) {
               if (item.parcel_id === parcelId) {
-                if (command === WS_NOTE) item.note = body.note || "";
+                if (command === WS_NOTE) item.note = (body.note || "");
                 if (command === WS_FOLLOW) item.followed = !!body.follow;
                 if (command === WS_HIDE) item.hidden = !!body.hidden;
                 if (command === WS_ORGANIZER && result) {
+                  item.alias = result.alias || "";
                   item.title = result.alias || item.title;
                   item.collected = !!result.collected;
                 }
               }
             }
           }
-          this._render();
+          if (command === WS_ORGANIZER) this._load();
+          else this._render();
         }
       },
       () => {},
@@ -149,7 +181,7 @@ class GuotraceAndroidCard extends HTMLElement {
     const out = [];
     for (const account of this._accounts) {
       for (const item of account.items || []) {
-        out.push({ ...item, _app: account.app, _entry: account.entry_id });
+        out.push({ ...item, _app: item.source || account.app, _entry: account.entry_id });
       }
     }
     // Deduplicate by waybill, keeping the most complete row.
@@ -177,7 +209,7 @@ class GuotraceAndroidCard extends HTMLElement {
       <style>${this._styles()}</style>
       <div class="card-root">
         <div class="header">
-          <span class="title">${this.config.title || "📦 快递"}</span>
+          <span class="title">${esc(this.config.title || "📦 快递")}</span>
           <span class="header-actions">
             <button class="install" title="更新应用">⬆</button>
             <button class="refresh" title="刷新">↻</button>
@@ -201,7 +233,7 @@ class GuotraceAndroidCard extends HTMLElement {
     if (this.state.installing) return;
     this.state.installing = true;
     this._render();
-    this._hass.connection.sendMessagePromise({ type: WS_INSTALL }).then(
+    this._hass.callWS({ type: WS_INSTALL }).then(
       () => { this.state.installing = false; this._refresh(); },
       () => { this.state.installing = false; this._render(); },
     );
@@ -258,6 +290,7 @@ class GuotraceAndroidCard extends HTMLElement {
       }
       .row:hover { background: rgba(128,128,128,.06); }
       .row.followed { border-color: var(--gt-accent, #1689f5); }
+      .row.hidden-row { opacity: .5; }
       .row-main { display: flex; align-items: center; gap: 8px; }
       .status-icon { color: var(--accent, var(--gt-accent, #1689f5)); font-size: 1.05em; }
       .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -309,6 +342,10 @@ class GuotraceAndroidCard extends HTMLElement {
       counts[item.canonical_status] = (counts[item.canonical_status] || 0) + 1;
     }
     const order = ["all", ...Object.keys(STATUS_META)];
+    const hiddenCount = items.filter((p) => p.hidden).length;
+    const hiddenChip = hiddenCount
+      ? `<span class="chip ${this.state.showHidden ? "active" : ""}" data-toggle="hidden">👁 已隐藏<span class="n">${hiddenCount}</span></span>`
+      : "";
     chips.innerHTML = order
       .filter((key) => key === "all" || counts[key])
       .map((key) => {
@@ -318,9 +355,16 @@ class GuotraceAndroidCard extends HTMLElement {
         return `<span class="chip ${active}" data-group="${key}">
           <span class="s" style="color:${this.state.group === key ? "#fff" : meta.color}">${meta.icon}</span>
           ${meta.label}<span class="n">${n}</span></span>`;
-      }).join("");
+      }).join("") + hiddenChip;
     chips.querySelectorAll(".chip").forEach((chip) =>
-      chip.addEventListener("click", () => { this.state.group = chip.dataset.group; this._render(); }));
+      chip.addEventListener("click", () => {
+        if (chip.dataset.toggle === "hidden") {
+          this.state.showHidden = !this.state.showHidden;
+        } else {
+          this.state.group = chip.dataset.group;
+        }
+        this._render();
+      }));
 
     if (this.config.summary_only) {
       apps.hidden = true;
@@ -334,7 +378,7 @@ class GuotraceAndroidCard extends HTMLElement {
     if (appList.length > 1) {
       apps.hidden = false;
       apps.innerHTML = ["all", ...appList].map((app) =>
-        `<span class="app-tab ${this.state.app === app ? "active" : ""}" data-app="${app}">${app === "all" ? "全部" : (APP_NAMES[app] || app)}</span>`
+        `<span class="app-tab ${this.state.app === app ? "active" : ""}" data-app="${esc(app)}">${app === "all" ? "全部" : esc(APP_NAMES[app] || app)}</span>`
       ).join("");
       apps.querySelectorAll(".app-tab").forEach((tab) =>
         tab.addEventListener("click", () => { this.state.app = tab.dataset.app; this._render(); }));
@@ -342,25 +386,33 @@ class GuotraceAndroidCard extends HTMLElement {
       apps.hidden = true;
     }
 
-    const loginState = (this._accounts[0] && this._accounts[0].login_state) || {};
-    const expired = Object.entries(loginState).filter(([, v]) => v === "expired");
-    if (expired.length) {
+    const expiredApps = new Set();
+    for (const account of this._accounts) {
+      for (const [app, value] of Object.entries(account.login_state || {})) {
+        if (value === "expired") expiredApps.add(app);
+      }
+    }
+    if (expiredApps.size) {
       login.hidden = false;
-      login.textContent = `${expired.map(([a]) => APP_NAMES[a] || a).join("、")} 登录已失效，请到 Redroid 面板重新扫码`;
+      login.textContent = `${[...expiredApps].map((a) => APP_NAMES[a] || a).join("、")} 登录已失效，请到 Redroid 面板重新扫码`;
     } else {
       login.hidden = true;
     }
 
-    let visible = items.filter((p) => !p.hidden);
+    let visible = items.filter((p) => this.state.showHidden || !p.hidden);
     if (this.state.group !== "all") visible = visible.filter((p) => p.canonical_status === this.state.group);
-    if (this.state.app !== "all") visible = visible.filter((p) => (p._app || "").includes(this.state.app));
+    if (this.state.app !== "all") {
+      visible = visible.filter((p) =>
+        (p.sources || []).includes(this.state.app) || p.source === this.state.app);
+    }
     visible.sort((a, b) => {
       if (!!b.followed - !!a.followed) return !!b.followed - !!a.followed;
       return (b.latest_time || "").localeCompare(a.latest_time || "");
     });
 
     if (!visible.length) {
-      list.innerHTML = `<div class="empty">暂无${this.state.group === "all" ? "" : (STATUS_META[this.state.group] || {}).label}包裹</div>`;
+      const label = this.state.group === "all" ? "" : (STATUS_META[this.state.group] || {}).label;
+      list.innerHTML = `<div class="empty">暂无${esc(label)}包裹</div>`;
       return;
     }
 
@@ -368,43 +420,46 @@ class GuotraceAndroidCard extends HTMLElement {
       const meta = STATUS_META[item.canonical_status] || STATUS_META.unknown;
       const expanded = this.state.expanded === item.parcel_id;
       const code = item.pickup_code
-        ? `<span class="code" data-code="${item.pickup_code}" title="点按复制">📋 ${item.pickup_code}</span>` : "";
+        ? `<span class="code" data-code="${esc(item.pickup_code)}" title="点按复制">📋 ${esc(item.pickup_code)}</span>` : "";
       const tracking = item.tracking_number || "";
       const hide = this.config.hide_fields || [];
       const eta = !hide.includes("eta") && item.eta
-        ? `<span class="eta" title="预计送达">⏱ ${item.eta}</span>` : "";
+        ? `<span class="eta" title="预计送达">⏱ ${esc(item.eta)}</span>` : "";
       const courier = !hide.includes("courier") && (item.courier_name || item.courier_phone)
-        ? `<div class="courier">🛵 ${item.courier_name || ""}${item.courier_phone
-            ? ` <a href="tel:${item.courier_phone}">${item.courier_phone}</a>` : ""}</div>` : "";
+        ? `<div class="courier">🛵 ${esc(item.courier_name || "")}${item.courier_phone
+            ? ` <a href="tel:${esc(item.courier_phone)}">${esc(item.courier_phone)}</a>` : ""}</div>` : "";
       const received = !hide.includes("received") && item.received_at
-        ? `<div class="received">📅 签收 ${item.received_at}</div>` : "";
+        ? `<div class="received">📅 签收 ${esc(item.received_at)}</div>` : "";
       const detail = expanded ? `
         <div class="detail">
           ${courier}${received}
-          ${tracking ? `<div><span class="copy-track" data-copy="${tracking}" title="复制单号">${tracking} ⧉</span>
+          ${tracking ? `<div><span class="copy-track" data-copy="${esc(tracking)}" title="复制单号">${esc(tracking)} ⧉</span>
             <a class="track" href="https://t.17track.net/zh-cn/#nums=${encodeURIComponent(tracking)}" target="_blank" rel="noopener">17TRACK ↗</a></div>` : ""}
           ${(item.timeline || []).length
             ? `<ul class="timeline">${(item.timeline || []).slice(0, 12).map((e) =>
-              `<li><span class="t">${e.time || ""}</span>${e.text || ""}${e.location ? ` · ${e.location}` : ""}</li>`).join("")}</ul>`
-            : `<div class="t">${item.latest_event || ""} ${item.latest_time || ""}</div>`}
+              `<li><span class="t">${esc(e.time || "")}</span>${esc(e.text || "")}${e.location ? ` · ${esc(e.location)}` : ""}</li>`).join("")}</ul>`
+            : `<div class="t">${esc(item.latest_event || "")} ${esc(item.latest_time || "")}</div>`}
         </div>` : "";
-      return `<div class="row ${item.followed ? "followed" : ""}" data-id="${item.parcel_id}">
+      const itemApps = (item.sources && item.sources.length)
+        ? item.sources : String(item._app || "").split(",").filter(Boolean);
+      const appNames = itemApps.map((a) => APP_NAMES[a] || a).join("/");
+      return `<div class="row ${item.followed ? "followed" : ""} ${item.hidden ? "hidden-row" : ""}" data-id="${esc(item.parcel_id)}">
         <div class="row-main">
           <span class="status-icon" style="color:${meta.color}">${meta.icon}</span>
-          <span class="row-title">${item.title || meta.label}</span>
-          ${item._app && appList.length > 1 ? `<span class="app-badge">${APP_NAMES[item._app] || item._app}</span>` : ""}
-          ${item.carrier ? `<span class="carrier">${item.carrier}</span>` : ""}
+          <span class="row-title">${esc(item.title || meta.label)}</span>
+          ${appNames && appList.length > 1 ? `<span class="app-badge">${esc(appNames)}</span>` : ""}
+          ${item.carrier ? `<span class="carrier">${esc(item.carrier)}</span>` : ""}
           ${code}
           ${eta}
-          <span class="time">${item.latest_time || ""}</span>
+          <span class="time">${esc(item.latest_time || "")}</span>
           <span class="actions">
             <button class="act follow ${item.followed ? "on" : ""}" data-act="follow" title="关注">★</button>
-            <button class="act hide ${item.hidden ? "on" : ""}" data-act="hide" title="隐藏">👁</button>
+            <button class="act hide ${item.hidden ? "on" : ""}" data-act="hide" title="隐藏/取消隐藏">👁</button>
             <button class="act alias ${item.alias ? "on" : ""}" data-act="alias" title="别名">✎</button>
             <button class="act done ${item.collected ? "on" : ""}" data-act="done" title="已取">✓</button>
           </span>
         </div>
-        ${item.note ? `<div class="note">📝 ${item.note}</div>` : ""}
+        ${item.note ? `<div class="note">📝 ${esc(item.note)}</div>` : ""}
         ${detail}
       </div>`;
     }).join("");

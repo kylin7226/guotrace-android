@@ -21,6 +21,9 @@ def test_card_bundle():
         assert preset in js
     assert "summary_only" in js
     assert "17track" in js
+    assert "callWS" in js
+    assert "const esc" in js
+    assert "hidden-row" in js
     # Every status the model can emit has a chip.
     for status in ("ready_for_pickup", "in_transit", "out_for_delivery",
                    "delivered", "picked_up", "returned", "cancelled",

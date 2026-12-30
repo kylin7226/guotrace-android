@@ -45,3 +45,26 @@ async def test_install_download_failure(transport, monkeypatch):
 def test_every_app_has_source():
     for app in APPS:
         assert app in APK_SOURCES
+
+
+def test_parse_apk_sources():
+    assert installer.parse_apk_sources('{"cainiao": "https://x/a.apk", "bad": "ftp://x"}') \
+        == {"cainiao": "https://x/a.apk"}
+    assert installer.parse_apk_sources({"sf": "http://x/s.apk", "jd": "javascript:1"}) \
+        == {"sf": "http://x/s.apk"}
+    assert installer.parse_apk_sources("not json") == {}
+    assert installer.parse_apk_sources("") == {}
+
+
+async def test_install_uses_override_source(transport, monkeypatch):
+    seen = {}
+
+    async def fake(url):
+        seen["url"] = url
+        return b"PK\x03\x04apk"
+    monkeypatch.setattr(installer, "download_apk", fake)
+    result = await installer.async_install(
+        None, transport, "cainiao", {"cainiao": "https://mirror/a.apk"})
+    assert result["state"] == "installed"
+    assert seen["url"] == "https://mirror/a.apk"
+    assert any(cmd.startswith("rm -f /data/local/tmp/") for cmd in transport.commands)

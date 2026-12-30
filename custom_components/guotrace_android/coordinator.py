@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .adb import AdbShellTransport
@@ -13,17 +14,19 @@ from .changes import ParcelChanges
 from .const import (
     CONF_APPS,
     CONF_HOST,
+    CONF_POLL_INTERVAL,
     CONF_PORT,
     DEFAULT_APPS,
+    DEFAULT_POLL_INTERVAL,
     DEFAULT_PORT,
     EVENT_PARCEL_CHANGED,
     EVENT_UPDATED,
-    UPDATE_INTERVAL,
+    MAX_POLL_INTERVAL,
+    MIN_POLL_INTERVAL,
 )
-from .courier import async_get_courier
+from .courier import async_sync_courier
 from .engine import SyncEngine
 from .models import ParcelSnapshot, ParcelStatus, TrackingEvent
-from .organizer import projected
 
 _ACTIVE = (ParcelStatus.IN_TRANSIT, ParcelStatus.OUT_FOR_DELIVERY,
            ParcelStatus.READY_FOR_PICKUP, ParcelStatus.EXCEPTION,
@@ -34,11 +37,13 @@ class GuoTraceAndroidCoordinator(DataUpdateCoordinator[ParcelSnapshot]):
     """Poll the redroid device and publish merged parcel snapshots."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        minutes = float(entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
+        minutes = min(MAX_POLL_INTERVAL, max(MIN_POLL_INTERVAL, minutes))
         super().__init__(
             hass,
             logger=logging.getLogger(__name__),
             name="裹迹 Android",
-            update_interval=UPDATE_INTERVAL,
+            update_interval=timedelta(minutes=minutes),
             always_update=True,
             config_entry=entry,
         )
@@ -55,7 +60,7 @@ class GuoTraceAndroidCoordinator(DataUpdateCoordinator[ParcelSnapshot]):
     async def _async_update_data(self) -> ParcelSnapshot:
         try:
             snapshot = await self.engine.sync()
-        except OSError as err:
+        except Exception as err:  # noqa: BLE001 - any transport failure keeps stale data
             if self._previous is not None:
                 return ParcelSnapshot(
                     app=self._previous.app, parcels=self._previous.parcels,
@@ -69,7 +74,8 @@ class GuoTraceAndroidCoordinator(DataUpdateCoordinator[ParcelSnapshot]):
 
     async def _async_supplement(self, snapshot: ParcelSnapshot) -> None:
         """Fill sparse timelines from the courier API, one lookup per pass."""
-        courier = await async_get_courier(self.hass)
+        options = getattr(self.config_entry, "options", None) or {}
+        courier = await async_sync_courier(self.hass, options)
         if courier.service == "off":
             return
         for parcel in snapshot.parcels:
@@ -85,21 +91,21 @@ class GuoTraceAndroidCoordinator(DataUpdateCoordinator[ParcelSnapshot]):
                 ]
                 break
 
-    async def _async_refresh_done(self, event) -> None:
-        await super()._async_refresh_done(event)
+    @callback
+    def _async_refresh_finished(self) -> None:
+        super()._async_refresh_finished()
         if self.last_update_success and self.data is not None:
+            for change in self.changes.compare(self.data):
+                self.hass.bus.async_fire(EVENT_PARCEL_CHANGED, change)
             self.hass.bus.async_fire(EVENT_UPDATED, {"state": self.data.state})
 
     async def async_refresh_now(self) -> None:
         await self.async_refresh()
-        if self.data is not None:
-            for change in self.changes.compare(self.data):
-                self.hass.bus.async_fire(EVENT_PARCEL_CHANGED, change)
 
     @property
     def login_state(self) -> dict[str, str]:
         return self.engine.login_state
 
-    async def _async_shutdown(self, event=None) -> None:
+    async def async_shutdown(self) -> None:
         await self.transport.close()
-        await super()._async_shutdown(event)
+        await super().async_shutdown()

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 DOMAIN = "guotrace_android"
 NAME = "裹迹 Android"
 VERSION = "0.1.0"
@@ -27,7 +25,6 @@ DEFAULT_PORT = 5555
 DEFAULT_POLL_INTERVAL = 15
 MIN_POLL_INTERVAL = 5
 MAX_POLL_INTERVAL = 1440
-UPDATE_INTERVAL = timedelta(minutes=DEFAULT_POLL_INTERVAL)
 
 APP_CAINIAO = "cainiao"
 APP_PDD = "pdd"
@@ -73,5 +70,3 @@ APP_TIMEOUT = 30
 MAX_APK_BYTES = 200 * 1024 * 1024
 # Extra pages to scroll beyond the first dump.
 MAX_PAGES = 3
-# Notification poll interval (seconds).
-NOTIFY_INTERVAL = 60

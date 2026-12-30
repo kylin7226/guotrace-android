@@ -3,10 +3,52 @@
     "step": {
       "user": {
         "title": "连接 redroid",
-        "data": {"host": "redroid 地址", "port": "ADB 端口"}
+        "data": {
+          "host": "redroid 地址",
+          "port": "ADB 端口"
+        }
       },
-      "apps": {"title": "选择 App", "data": {"apps": "启用的 App"}}
+      "apps": {
+        "title": "选择 App",
+        "data": {
+          "apps": "启用的 App"
+        }
+      },
+      "reconfigure": {
+        "title": "修改连接",
+        "data": {
+          "host": "redroid 地址",
+          "port": "ADB 端口"
+        }
+      },
+      "reconfigure_apps": {
+        "title": "修改启用的 App",
+        "data": {
+          "apps": "启用的 App"
+        }
+      }
     },
-    "error": {"cannot_connect": "无法连接 redroid，请确认插件已启动且 ADB 端口开放。"}
+    "error": {
+      "cannot_connect": "无法连接 redroid，请确认插件已启动且 ADB 端口开放。",
+      "already_configured": "该地址与端口已被另一个集成条目使用。",
+      "no_apps": "至少选择一个 App。"
+    },
+    "abort": {
+      "reconfigure_successful": "连接配置已更新。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "裹迹 Android 选项",
+        "data": {
+          "poll_interval": "轮询间隔（分钟）",
+          "courier_service": "补充查询服务",
+          "courier_customer": "服务客户号",
+          "courier_api_key": "服务密钥",
+          "apk_sources": "APK 下载地址（JSON）"
+        }
+      }
+    }
   }
 }

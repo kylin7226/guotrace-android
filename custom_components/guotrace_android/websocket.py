@@ -6,14 +6,16 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    CONF_APK_SOURCES,
     DATA_COORDINATORS,
     DOMAIN,
     WS_TYPE_ORGANIZER,
     WS_TYPE_PACKAGES,
     WS_TYPE_SUPPLEMENT,
 )
-from .courier import async_get_courier
-from .installer import async_install_apps
+from .courier import async_sync_courier
+from .installer import async_install_apps, parse_apk_sources
+from .models import TrackingEvent
 from .organizer import async_get_organizer, projected
 from .store import async_get_state
 
@@ -30,8 +32,8 @@ async def websocket_packages(
     msg: dict,
 ) -> None:
     coordinators = hass.data.get(DOMAIN, {}).get(DATA_COORDINATORS, {})
-    state = hass.data.get(DOMAIN, {}).get("state")
-    organizer = hass.data.get(DOMAIN, {}).get("organizer")
+    state = await async_get_state(hass)
+    organizer = await async_get_organizer(hass)
     summary_only = bool(msg.get("summary_only"))
     accounts = []
     for entry_id, coordinator in coordinators.items():
@@ -41,9 +43,11 @@ async def websocket_packages(
         items = []
         for parcel in snapshot.parcels:
             row = parcel.as_dict(include_sensitive=not summary_only)
-            if state is not None:
-                row["followed"] = state.follows.get(parcel.parcel_id, False)
-                row["hidden"] = state.hidden.get(parcel.parcel_id, False)
+            row["followed"] = state.follows.get(parcel.parcel_id, False)
+            row["hidden"] = state.hidden.get(parcel.parcel_id, False)
+            row["note"] = state.notes.get(parcel.parcel_id, "")
+            row["alias"] = organizer.aliases.get(parcel.parcel_id, "")
+            row["collected"] = parcel.parcel_id in organizer.collected
             if summary_only:
                 row = {key: row.get(key) for key in
                        ("parcel_id", "canonical_status", "latest_time",
@@ -86,6 +90,7 @@ def websocket_refresh(
     "required": ["parcel_id"],
     "optional": ["note"],
 })
+@websocket_api.async_response
 async def websocket_note(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -101,6 +106,7 @@ async def websocket_note(
     "required": ["parcel_id"],
     "optional": ["follow"],
 })
+@websocket_api.async_response
 async def websocket_follow(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -116,6 +122,7 @@ async def websocket_follow(
     "required": ["parcel_id"],
     "optional": ["hidden"],
 })
+@websocket_api.async_response
 async def websocket_hide(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -131,6 +138,7 @@ async def websocket_hide(
     "required": ["parcel_id"],
     "optional": ["action", "label", "undo"],
 })
+@websocket_api.async_response
 async def websocket_organizer(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -154,29 +162,36 @@ async def websocket_organizer(
     "type": WS_TYPE_SUPPLEMENT,
     "required": ["parcel_id"],
 })
+@websocket_api.async_response
 async def websocket_supplement(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict,
 ) -> None:
-    courier = await async_get_courier(hass)
     coordinators = hass.data.get(DOMAIN, {}).get(DATA_COORDINATORS, {})
     parcel_id = msg["parcel_id"]
-    parcel = next((p for coord in coordinators.values() if coord.data
-                   for p in coord.data.parcels if p.parcel_id == parcel_id), None)
-    if parcel is None:
+    owner = None
+    parcel = None
+    for coord in coordinators.values():
+        if coord.data is None:
+            continue
+        found = next((p for p in coord.data.parcels
+                      if p.parcel_id == parcel_id), None)
+        if found is not None:
+            owner, parcel = coord, found
+            break
+    if parcel is None or owner is None:
         connection.send_result(msg["id"], {"state": "missing"})
         return
+    options = getattr(owner.config_entry, "options", None) or {}
+    courier = await async_sync_courier(hass, options)
     events = await courier.async_supplement(parcel)
     if events:
         parcel.timeline = [
-            {"time": e.get("time", ""), "text": e.get("text", "")}
+            TrackingEvent(time=e.get("time", ""), text=e.get("text", ""))
             for e in events
         ]
-        for coord in coordinators.values():
-            if coord.data is not None:
-                coord.async_set_updated_data(coord.data)
-                break
+        owner.async_set_updated_data(owner.data)
         connection.send_result(msg["id"], {"state": "ready",
                                            "timeline_source": courier.service})
     else:
@@ -201,8 +216,10 @@ async def websocket_install(
     results: dict[str, dict[str, str]] = {}
     for coordinator in targets:
         apps = msg.get("apps") or coordinator.engine.apps
+        options = getattr(coordinator.config_entry, "options", None) or {}
+        sources = parse_apk_sources(options.get(CONF_APK_SOURCES))
         results.update(await async_install_apps(
-            hass, coordinator.transport, apps))
+            hass, coordinator.transport, apps, sources or None))
     connection.send_result(msg["id"], {"results": results})
 
 

@@ -24,6 +24,7 @@ from .adb import AdbShellTransport
 from .appinfo import parse_packages
 from .const import (
     APPS,
+    CONF_APK_SOURCES,
     CONF_APPS,
     CONF_COURIER_API_KEY,
     CONF_COURIER_CUSTOMER,
@@ -43,54 +44,30 @@ from .const import (
 class GuoTraceAndroidFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def async_step_user(self, user_input=None) -> FlowResult:
+    async def _probe(self, host: str, port: int) -> dict[str, str]:
+        """Connect, verify the device and read its installed user packages."""
         errors: dict[str, str] = {}
-        if user_input is not None:
-            transport = AdbShellTransport(
-                user_input[CONF_HOST], int(user_input[CONF_PORT]))
-            try:
-                async with asyncio.timeout(10):
-                    await transport.shell("getprop ro.product.model")
-                    self._installed = parse_packages(
-                        await transport.shell("pm list packages -3"))
-            except (OSError, TimeoutError):
-                errors["base"] = "cannot_connect"
-            else:
-                await transport.close()
-                await self.async_set_unique_id(
-                    f"{user_input[CONF_HOST]}:{user_input[CONF_PORT]}")
-                self._abort_if_unique_id_configured()
-                return await self.async_step_apps()
-            finally:
-                await transport.close()
-        schema = vol.Schema({
-            vol.Required(CONF_HOST, default=DEFAULT_HOST): TextSelector(),
-            vol.Required(CONF_PORT, default=DEFAULT_PORT): NumberSelector(
-                NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=65535)),
-        })
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        transport = AdbShellTransport(host, port)
+        try:
+            async with asyncio.timeout(10):
+                await transport.shell("getprop ro.product.model")
+                self._installed = parse_packages(
+                    await transport.shell("pm list packages -3"))
+        except (OSError, TimeoutError):
+            errors["base"] = "cannot_connect"
+        finally:
+            await transport.close()
+        return errors
 
-    async def async_step_apps(self, user_input=None) -> FlowResult:
-        if user_input is not None:
-            return self.async_create_entry(
-                title=f"裹迹 Android · {self.context['unique_id']}",
-                data={
-                    CONF_HOST: self._host,
-                    CONF_PORT: self._port,
-                    CONF_APPS: user_input[CONF_APPS],
-                },
-            )
-        self._host = self.context.get("unique_id", f"{DEFAULT_HOST}:{DEFAULT_PORT}").split(":")[0]
-        self._port = int(self.context.get("unique_id",
-                                          f"{DEFAULT_HOST}:{DEFAULT_PORT}").split(":")[1])
+    def _apps_schema(self, default: list[str]) -> vol.Schema:
         installed = getattr(self, "_installed", set())
+        available = [(key, spec) for key, spec in APPS.items()
+                     if not installed or spec["package"] in installed]
         options = [{"value": key, "label": spec["name"]}
-                   for key, spec in APPS.items()
-                   if not installed or spec["package"] in installed]
-        default = [app for app in DEFAULT_APPS
-                   if not installed
-                   or APPS[app]["package"] in installed] or DEFAULT_APPS
-        schema = vol.Schema({
+                   for key, spec in available]
+        allowed = {key for key, _ in available} or set(APPS)
+        default = [app for app in default if app in allowed]
+        return vol.Schema({
             vol.Required(CONF_APPS, default=default): SelectSelector(
                 SelectSelectorConfig(
                     options=options or [{"value": key, "label": spec["name"]}
@@ -100,7 +77,93 @@ class GuoTraceAndroidFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
             ),
         })
-        return self.async_show_form(step_id="apps", data_schema=schema)
+
+    async def async_step_user(self, user_input=None) -> FlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host, port = user_input[CONF_HOST], int(user_input[CONF_PORT])
+            errors = await self._probe(host, port)
+            if not errors:
+                await self.async_set_unique_id(f"{host}:{port}")
+                self._abort_if_unique_id_configured()
+                self._host, self._port = host, port
+                return await self.async_step_apps()
+        schema = vol.Schema({
+            vol.Required(CONF_HOST, default=DEFAULT_HOST): TextSelector(),
+            vol.Required(CONF_PORT, default=DEFAULT_PORT): NumberSelector(
+                NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=65535)),
+        })
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure(self, user_input=None) -> FlowResult:
+        """Change host/port (e.g. wireless-debugging port) and apps in place."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host, port = user_input[CONF_HOST], int(user_input[CONF_PORT])
+            errors = await self._probe(host, port)
+            if not errors:
+                existing = self.hass.config_entries.async_entry_for_domain_unique_id(
+                    DOMAIN, f"{host}:{port}")
+                if existing is not None and existing.entry_id != entry.entry_id:
+                    errors["base"] = "already_configured"
+                else:
+                    self._reconfigure_entry = entry
+                    self._host, self._port = host, port
+                    return await self.async_step_reconfigure_apps()
+        schema = vol.Schema({
+            vol.Required(CONF_HOST,
+                         default=entry.data.get(CONF_HOST, DEFAULT_HOST)): TextSelector(),
+            vol.Required(CONF_PORT,
+                         default=entry.data.get(CONF_PORT, DEFAULT_PORT)): NumberSelector(
+                NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=65535)),
+        })
+        return self.async_show_form(step_id="reconfigure",
+                                    data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure_apps(self, user_input=None) -> FlowResult:
+        entry = self._reconfigure_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input.get(CONF_APPS):
+                errors["base"] = "no_apps"
+            else:
+                host, port = self._host, self._port
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=f"{host}:{port}",
+                    title=f"裹迹 Android · {host}:{port}",
+                    data_updates={
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                        CONF_APPS: user_input[CONF_APPS],
+                    },
+                )
+        current = list(entry.data.get(CONF_APPS, DEFAULT_APPS))
+        return self.async_show_form(
+            step_id="reconfigure_apps",
+            data_schema=self._apps_schema(current), errors=errors)
+
+    async def async_step_apps(self, user_input=None) -> FlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input.get(CONF_APPS):
+                errors["base"] = "no_apps"
+            else:
+                return self.async_create_entry(
+                    title=f"裹迹 Android · {self._host}:{self._port}",
+                    data={
+                        CONF_HOST: self._host,
+                        CONF_PORT: self._port,
+                        CONF_APPS: user_input[CONF_APPS],
+                    },
+                )
+        installed = getattr(self, "_installed", set())
+        default = [app for app in DEFAULT_APPS
+                   if not installed or APPS[app]["package"] in installed]
+        return self.async_show_form(
+            step_id="apps", data_schema=self._apps_schema(default),
+            errors=errors)
 
     @staticmethod
     @callback
@@ -130,5 +193,7 @@ class GuoTraceAndroidOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(CONF_COURIER_API_KEY,
                          default=current.get(CONF_COURIER_API_KEY, "")): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Optional(CONF_APK_SOURCES,
+                         default=current.get(CONF_APK_SOURCES, "")): TextSelector(),
         })
         return self.async_show_form(step_id="init", data_schema=schema)
